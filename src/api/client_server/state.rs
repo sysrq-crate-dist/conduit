@@ -288,14 +288,23 @@ pub async fn get_state_events_for_empty_key_route(
 }
 
 async fn send_state_event_for_key_helper(
-    sender: &UserId,
+    sender_user: &UserId,
     room_id: &RoomId,
     event_type: &StateEventType,
     json: &Raw<AnyStateEventContent>,
     state_key: String,
     timestamp: Option<MilliSecondsSinceUnixEpoch>,
 ) -> Result<Arc<EventId>> {
-    let sender_user = sender;
+    if !services()
+        .rooms
+        .state_cache
+        .is_joined(sender_user, room_id)?
+    {
+        return Err(Error::BadRequest(
+            ErrorKind::forbidden(),
+            "Cannot send state events to rooms you are not a member of",
+        ));
+    }
 
     // TODO: Review this check, error if event is unparsable, use event type, allow alias if it
     // previously existed
